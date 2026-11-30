@@ -1,0 +1,82 @@
+name: Robô de preços
+
+# Coleta os preços dos mercados de Maringá e atualiza o app, sem usar o PC.
+# Horário do GitHub é UTC: 10h, 15h e 21h UTC = 7h, 12h e 18h em Brasília.
+# (o GitHub às vezes começa alguns minutos atrasado em horários cheios)
+on:
+  schedule:
+    - cron: "24 10,15,21 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/robo.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: robo-precos
+  cancel-in-progress: false
+
+jobs:
+  coletar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    env:
+      TZ: America/Sao_Paulo
+      PYTHONUTF8: "1"
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - name: Instalar o robô
+        run: |
+          pip install -r requirements.txt
+          python -m playwright install --with-deps chromium
+
+      # coletas anteriores (usadas se um mercado falhar) e imagens dos encartes do Semar
+      - name: Recuperar a coleta anterior
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            dados/bruto_*.json
+            dados/encartes_assai
+            dados/encartes_semar
+          key: estado-${{ github.run_id }}
+          restore-keys: estado-
+
+      # fotos e encartes que já estão no app publicado
+      - name: Recuperar os dados do app publicado
+        run: |
+          if git fetch -q --depth 1 origin gh-pages; then
+            git worktree add -q /tmp/publicado FETCH_HEAD
+            mkdir -p site
+            [ -d /tmp/publicado/dados ] && cp -r /tmp/publicado/dados site/dados || true
+            git worktree remove --force /tmp/publicado
+          fi
+
+      - name: Coletar os preços
+        run: xvfb-run -a python -m coletor.rodar
+
+      - name: Publicar (só se algum preço mudou)
+        run: |
+          git config user.name "robo-ondecompro"
+          git config user.email "robo@ondecompro.local"
+          python -m coletor.publicar
+
+      - name: Guardar a coleta para a próxima vez
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            dados/bruto_*.json
+            dados/encartes_assai
+            dados/encartes_semar
+          key: estado-${{ github.run_id }}

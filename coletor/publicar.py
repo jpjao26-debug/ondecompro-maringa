@@ -6,6 +6,8 @@
 - O app (pasta site/) vai para a branch gh-pages, sempre substituída pela versão
   do dia (não acumula arquivos velhos).
 """
+import json
+import os
 import shutil
 import subprocess
 import sys
@@ -13,6 +15,9 @@ import tempfile
 from pathlib import Path
 
 from .comum import RAIZ, hoje, log
+
+# campos do feed que mudam a cada coleta mesmo sem nenhum preço novo
+_CAMPOS_HORA = ("atualizado",)
 
 
 def git(*args, cwd=RAIZ, checar=True):
@@ -23,7 +28,7 @@ def git(*args, cwd=RAIZ, checar=True):
 
 
 def guardar_historico():
-    arquivos = [f for f in ("dados/historico_precos.json", "dados/cache_encartes.json") if (RAIZ / f).exists()]
+    arquivos = [f for f in ("dados/historico_precos.json", "dados/cache_encartes.json", "dados/resumos.json") if (RAIZ / f).exists()]
     if not arquivos:
         return
     git("add", *arquivos)
@@ -37,12 +42,51 @@ def guardar_historico():
     log("Histórico guardado no GitHub")
 
 
-def publicar_site():
-    remoto = git("remote", "get-url", "origin").stdout.strip()
+def _remoto():
+    """Endereço do repositório. Na nuvem (GitHub Actions) usa a senha temporária da própria execução."""
+    token, repo = os.getenv("GITHUB_TOKEN"), os.getenv("GITHUB_REPOSITORY")
+    if token and repo:
+        return f"https://x-access-token:{token}@github.com/{repo}.git"
+    return git("remote", "get-url", "origin").stdout.strip()
+
+
+def _feed_sem_hora(texto):
+    try:
+        d = json.loads(texto)
+    except ValueError:
+        return texto
+    for k in _CAMPOS_HORA:
+        d.pop(k, None)
+    return json.dumps(d, sort_keys=True, ensure_ascii=False)
+
+
+def _mudou(destino, remoto):
+    """Compara o app novo com o que está publicado. Só a hora do feed mudar não conta."""
+    git("init", "-q", cwd=destino)
+    if git("fetch", "-q", "--depth", "1", remoto, "gh-pages", cwd=destino, checar=False).returncode != 0:
+        return True  # ainda não há nada publicado
+    git("add", "-A", cwd=destino)
+    nomes = git("diff", "--cached", "--name-only", "FETCH_HEAD", cwd=destino).stdout.split()
+    if not nomes:
+        return False
+    if nomes == ["dados/feed.json"]:
+        antigo = git("show", "FETCH_HEAD:dados/feed.json", cwd=destino, checar=False).stdout
+        novo = (destino / "dados" / "feed.json").read_text(encoding="utf-8")
+        return _feed_sem_hora(antigo) != _feed_sem_hora(novo)
+    return True
+
+
+def publicar_site(sempre=False):
+    remoto = _remoto()
     with tempfile.TemporaryDirectory() as tmp:
         destino = Path(tmp) / "site"
-        shutil.copytree(RAIZ / "site", destino)
+        # fotos dos posts do Conde (Instagram) não vão mais para o app
+        shutil.copytree(RAIZ / "site", destino, ignore=shutil.ignore_patterns("encartes_conde"))
         (destino / ".nojekyll").write_text("")
+        if not sempre and not _mudou(destino, remoto):
+            log("App: nenhum preço mudou desde a última publicação, nada para publicar")
+            return
+        shutil.rmtree(destino / ".git", ignore_errors=True)
         git("init", "-q", cwd=destino)
         git("checkout", "-q", "-b", "gh-pages", cwd=destino)
         git("config", "user.name", "robo-ondecompro", cwd=destino)
@@ -56,7 +100,8 @@ def publicar_site():
 def main():
     try:
         guardar_historico()
-        publicar_site()
+        # no PC (bat "publicar") publica sempre; na nuvem só quando algo mudou
+        publicar_site(sempre=not os.getenv("GITHUB_ACTIONS"))
     except Exception as e:
         log(f"Falha ao publicar: {e}")
         sys.exit(1)
