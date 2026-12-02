@@ -28,7 +28,7 @@ def git(*args, cwd=RAIZ, checar=True):
 
 
 def guardar_historico():
-    arquivos = [f for f in ("dados/historico_precos.json", "dados/cache_encartes.json", "dados/resumos.json") if (RAIZ / f).exists()]
+    arquivos = [f for f in ("dados/historico_precos.json", "dados/cache_encartes.json", "dados/resumos.json", "dados/relatorio_coleta.json") if (RAIZ / f).exists()]
     if not arquivos:
         return
     git("add", *arquivos)

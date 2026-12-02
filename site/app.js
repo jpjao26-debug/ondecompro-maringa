@@ -479,6 +479,11 @@ function melhorAtacado(it) {
   return r;
 }
 
+// empate: todos os mercados com o menor preço aparecem como "mais barato"
+function ehMaisBarato(o, ofs) {
+  return o.p <= ofs[0][1].p + 0.001;
+}
+
 function card(it) {
   const ofs = ofertasOrdenadas(it);
   const multi = ofs.length > 1;
@@ -489,7 +494,7 @@ function card(it) {
     if (pr && pr.preco_de) selo = `<span class="selo vermelho">-${Math.round((pr.preco_de - ofs[0][1].p) / pr.preco_de * 100)}%</span>`;
   }
   const linhas = ofs.map(([m, o], idx) => `
-    <div class="linha-preco ${multi && idx === 0 ? "melhor" : ""}">
+    <div class="linha-preco ${multi && ehMaisBarato(o, ofs) ? "melhor" : ""}">
       <span class="mk">${esc(nomeMercado(m))}</span>
       <span class="v">${o.pr && o.pr.preco_de ? `<span class="de">${R(o.pr.preco_de)}</span>` : ""}${R(o.p)}</span>
     </div>`).join("");
@@ -770,7 +775,7 @@ function telaCarrinho() {
     </div>`).join("")}</section>`);
 
   partes.push(`<section class="secao"><h2>Comprando tudo num mercado só</h2><div class="lista">${c.porMercado.map((r) => {
-    const melhor = completo && r.m === completo.m;
+    const melhor = completo && !r.faltam.length && Math.abs(r.total - completo.total) < 0.005;  // empate: os dois são o mais barato
     const sub = r.faltam.length
       ? `faltam ${r.faltam.length}: ${r.faltam.slice(0, 3).map((it) => esc(curto(it.n))).join(", ")}${r.faltam.length > 3 ? "…" : ""}`
       : (melhor ? "tem tudo · o mais barato" : "tem tudo");
@@ -819,8 +824,8 @@ function detalhe(k, origem = null) {
     if (o.d === false) extras.push(`Sem estoque em ${CIDADE} no site`);
     if ((MERCADOS[m] || {}).obs) extras.push(esc(MERCADOS[m].obs));
     const u = precoUnit(it, o.p);
-    return `<div class="det-mercado anima ${ofs.length > 1 && idx === 0 ? "melhor" : ""}" style="--i:${idx + 1}">
-      <div class="l1"><span class="nm">${esc(nomeMercado(m))}${ofs.length > 1 && idx === 0 ? `<span class="tag-melhor">mais barato</span>` : ""}</span><span class="pr">${R(o.p)}</span></div>
+    return `<div class="det-mercado anima ${ofs.length > 1 && ehMaisBarato(o, ofs) ? "melhor" : ""}" style="--i:${idx + 1}">
+      <div class="l1"><span class="nm">${esc(nomeMercado(m))}${ofs.length > 1 && ehMaisBarato(o, ofs) ? `<span class="tag-melhor">mais barato</span>` : ""}</span><span class="pr">${R(o.p)}</span></div>
       ${u ? `<div class="extra">${u}</div>` : ""}
       ${extras.map((x) => `<div class="extra">${x}</div>`).join("")}
       ${o.n && o.n !== it.n ? `<div class="extra">No site: ${esc(o.n)}</div>` : ""}

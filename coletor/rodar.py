@@ -13,7 +13,7 @@ import hashlib
 import re
 
 from . import amigao, assai, atacadao, comparar, condor, ler_encartes, lejon, maxatac, muffato
-from .comum import DADOS, RAIZ, ler_json, log, salvar_json, sem_acento
+from .comum import DADOS, RAIZ, agora_br, ler_json, log, salvar_json, sem_acento
 
 COLETORES = {"muffato": muffato, "atacadao": atacadao, "amigao": amigao, "condor": condor,
              "assai": assai, "lejon": lejon, "max": maxatac}
@@ -128,6 +128,7 @@ def main():
     carregar_chaves()
     escolhidos = [m.strip() for m in os.getenv("MERCADOS", ",".join(COLETORES)).split(",") if m.strip()]
     brutos, encartes, falhas = {}, [], []
+    relatorio = {"quando": agora_br().strftime("%d/%m/%Y %H:%M"), "mercados": {}}
 
     def coletar_um(m):
         mod = COLETORES[m]
@@ -150,9 +151,11 @@ def main():
                 brutos[m], encs = t.result()
                 encartes += encs
                 log(f"{m}: {len(brutos[m])} produtos")
+                relatorio["mercados"][m] = {"produtos": len(brutos[m]), "encartes": len(encs)}
             except Exception:
                 traceback.print_exc()
                 falhas.append(m)
+                relatorio["mercados"][m] = {"produtos": 0, "erro": traceback.format_exc()[-700:]}
                 antigo = ler_json(DADOS / f"bruto_{m}.json")
                 if antigo:
                     log(f"{m}: usando a coleta anterior")
@@ -162,6 +165,10 @@ def main():
     for m in SO_ENCARTE & set(escolhidos):
         brutos[m] = produtos_do_encarte(promos, m)
         log(f"{m}: {len(brutos[m])} ofertas lidas do encarte")
+    for m in SO_ENCARTE & set(escolhidos):
+        relatorio["mercados"].setdefault(m, {})["ofertas_do_encarte"] = len(brutos.get(m) or [])
+    # relatório da coleta (vai junto com o histórico para o GitHub: dá para ver o que falhou sem abrir o Actions)
+    salvar_json(DADOS / "relatorio_coleta.json", relatorio)
     comparar.gerar(brutos, encartes, promos)
     if falhas:
         log(f"Atenção: falha na coleta de {', '.join(falhas)}")
