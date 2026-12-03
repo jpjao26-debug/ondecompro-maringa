@@ -1,32 +1,27 @@
 # OndeCompro em Maringá?
 
 App pessoal (sem fins comerciais) que compara os preços dos mercados de Maringá.
-Roda no mesmo PC do OndeCompro de Ubatuba, logo depois da coleta de Ubatuba.
+Link: https://jpjao26-debug.github.io/ondecompro-maringa/
 
-## Mercados
+## Como funciona (tudo na nuvem, sem usar o PC)
 
-| Mercado | De onde vem o preço |
+- O robô roda sozinho no GitHub, todos os dias, e publica o app.
+- **Mercados com loja online:** Muffato (João Paulino), Atacadão (Fernão Dias), Amigão e Condor (Av. Paraná).
+- **Só encarte (lido por IA):** Lejon, Max Atacadista e Assaí. O Assaí bloqueia os servidores do GitHub,
+  então na nuvem ele costuma vir vazio.
+- **Para ver se deu certo:** https://github.com/jpjao26-debug/ondecompro-maringa/actions
+
+## O que tem nesta pasta
+
+| Arquivo / pasta | Para que serve |
 |---|---|
-| Muffato | Loja online **João Paulino** (o Muffato do Catuaí não vende online) |
-| Atacadão | Loja **Fernão Dias**, pelo site |
-| Amigão | Loja online de Maringá |
-| Condor | Loja **Av. Paraná**, pelo site (abre o navegador minimizado, igual ao Semar) |
-| Assaí | **Só encarte** (Jornal de Ofertas das lojas de Maringá) |
-| Lejon | **Só encarte** (site lejonautoservico.com.br) |
-| Max Atacadista | **Só encarte** (loja Av. Colombo, 2720) |
+| `enviar_mudancas.bat` | Manda para o GitHub as mudanças que o Claude deixou na pasta. |
+| `coletor/` | O robô (Python). |
+| `site/` | O app. |
+| `dados/` | Histórico de preços e encartes já lidos. |
+| `nuvem/robo.yml` | Os horários e passos do robô no GitHub. |
 
-Os encartes são lidos pelo Gemini (plano grátis), com a mesma chave do OndeCompro de Ubatuba
-(o robô procura o `chaves.env` na pasta `ondecompro` da Área de Trabalho; não precisa copiar).
+## Se algo der errado
 
-## Instalar
-
-1. Crie no GitHub um repositório **público** chamado `ondecompro-maringa` (sem README).
-2. Dê dois cliques em `instalar.bat` e cole o endereço do repositório quando pedir.
-3. No GitHub: Settings → Pages → Branch **gh-pages** → Save.
-4. No celular, abra `https://SEU-USUARIO.github.io/ondecompro-maringa/` no Chrome e toque em **Instalar app**.
-
-## Arquivos úteis
-
-- `rodar_agora.bat` — roda a coleta agora.
-- `publicar_agora.bat` — publica o que já foi coletado, sem ler encartes.
-- `logs/` — o resumo de cada coleta.
+- Em **Actions**, abra a última execução e veja o passo que ficou vermelho.
+- Para rodar na hora: **Actions → Robô de preços → Run workflow**.
